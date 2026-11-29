@@ -1,26 +1,25 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
-import '../core/constants/app_spacing.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/onboarding_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/auth/splash_screen.dart';
+import '../screens/file/global_files_screen.dart';
 import '../screens/group/group_detail_screen.dart';
 import '../screens/group/group_form_screen.dart';
 import '../screens/home/all_groups_screen.dart';
 import '../screens/home/home_dashboard_screen.dart';
+import '../screens/profile/account_screen.dart';
+import '../screens/profile/change_password_screen.dart';
+import '../screens/profile/edit_profile_screen.dart';
+import '../screens/profile/info_pages.dart';
 import '../screens/shell/main_shell_screen.dart';
 import '../screens/task/deadline_calendar_screen.dart';
 import '../screens/task/global_tasks_screen.dart';
 import '../screens/task/task_detail_screen.dart';
 import '../screens/task/task_form_screen.dart';
 import '../screens/task/task_progress_screen.dart';
-import '../widgets/app_button.dart';
-import '../widgets/confirm_dialog.dart';
-import '../widgets/state_views.dart';
 
 abstract final class AppRoutes {
   static const String splash = '/splash';
@@ -39,19 +38,22 @@ abstract final class AppRoutes {
   static const String createTaskGlobal = '/tasks/new';
   static const String calendar = '/calendar';
 
+  static const String editProfile = '/account/edit';
+  static const String changePassword = '/account/password';
+  static const String help = '/account/help';
+  static const String about = '/account/about';
+
   static String groupDetailPath(String groupId) => '/groups/$groupId';
   static String editGroupPath(String groupId) => '/groups/$groupId/edit';
   static String groupProgressPath(String groupId) =>
       '/groups/$groupId/progress';
   static String createGroupTaskPath(String groupId) =>
       '/groups/$groupId/tasks/new';
-  static String uploadGroupFilePath(String groupId) =>
-      '/groups/$groupId/files/upload';
   static String taskDetailPath(String taskId) => '/tasks/$taskId';
   static String editTaskPath(String taskId) => '/tasks/$taskId/edit';
 }
 
-/// Konfigurasi GoRouter dengan Auth Guard dan StatefulShellRoute untuk 4 tab utama.
+/// Konfigurasi GoRouter lengkap dengan Auth Guard dan StatefulShellRoute 4 tab utama.
 class AppRouter {
   final AuthProvider authProvider;
 
@@ -131,12 +133,7 @@ class AppRouter {
             routes: [
               GoRoute(
                 path: AppRoutes.files,
-                builder: (context, state) => const _PendingPhaseScreen(
-                  title: 'File',
-                  description:
-                      'Repositori file kelompok dan unggah dokumen akan dibangun pada Fase 5.',
-                  icon: Icons.folder_rounded,
-                ),
+                builder: (context, state) => const GlobalFilesScreen(),
               ),
             ],
           ),
@@ -144,7 +141,7 @@ class AppRouter {
             routes: [
               GoRoute(
                 path: AppRoutes.account,
-                builder: (context, state) => const _AccountPlaceholderScreen(),
+                builder: (context, state) => const AccountScreen(),
               ),
             ],
           ),
@@ -183,16 +180,6 @@ class AppRouter {
         ),
       ),
       GoRoute(
-        path: '/groups/:groupId/files/upload',
-        builder: (context, state) => const _PendingPhaseScreen(
-          title: 'Upload File',
-          description:
-              'Form upload file dengan validasi 10 MB akan dibangun pada Fase 5.',
-          icon: Icons.cloud_upload_rounded,
-          showBack: true,
-        ),
-      ),
-      GoRoute(
         path: AppRoutes.createTaskGlobal,
         builder: (context, state) => const TaskFormScreen(),
       ),
@@ -212,90 +199,22 @@ class AppRouter {
         path: AppRoutes.calendar,
         builder: (context, state) => const DeadlineCalendarScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.editProfile,
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        builder: (context, state) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.help,
+        builder: (context, state) => const InfoPageScreen(isAbout: false),
+      ),
+      GoRoute(
+        path: AppRoutes.about,
+        builder: (context, state) => const InfoPageScreen(isAbout: true),
+      ),
     ],
   );
-}
-
-class _PendingPhaseScreen extends StatelessWidget {
-  final String title;
-  final String description;
-  final IconData icon;
-  final bool showBack;
-
-  const _PendingPhaseScreen({
-    required this.title,
-    required this.description,
-    required this.icon,
-    this.showBack = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        leading: showBack
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-                onPressed: () => context.pop(),
-              )
-            : null,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.pagePadding),
-        child: EmptyStateView(
-          icon: icon,
-          title: title,
-          description: description,
-        ),
-      ),
-    );
-  }
-}
-
-class _AccountPlaceholderScreen extends StatelessWidget {
-  const _AccountPlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.currentUser;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Akun')),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.pagePadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            EmptyStateView(
-              icon: Icons.person_rounded,
-              title: user?.fullName ?? 'Pengguna',
-              description:
-                  '${user?.email ?? '-'}\n\nHalaman profil lengkap akan dibangun pada Fase 5.',
-            ),
-            const Spacer(),
-            AppButton(
-              label: 'Keluar',
-              variant: AppButtonVariant.danger,
-              icon: Icons.logout_rounded,
-              isLoading: auth.isLoading,
-              onPressed: () async {
-                final confirmed = await ConfirmDialog.show(
-                  context,
-                  title: 'Keluar Akun',
-                  message: 'Apakah kamu yakin ingin keluar dari sesi saat ini?',
-                  confirmLabel: 'Keluar',
-                  isDestructive: true,
-                );
-                if (confirmed && context.mounted) {
-                  await context.read<AuthProvider>().logout();
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

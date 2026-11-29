@@ -19,6 +19,7 @@ import '../../widgets/progress_bar_card.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/task_card.dart';
 import '../../widgets/user_avatar.dart';
+import '../file/upload_file_sheet.dart';
 import 'manage_members_sheet.dart';
 
 /// Detail Kelompok sesuai desain Figma (`3:7507`, `3:7790`, `3:7734`) dengan
@@ -598,9 +599,8 @@ class _GroupFilesTab extends StatelessWidget {
                 label: '+ Upload',
                 isCompact: true,
                 expand: false,
-                onPressed: () => context.push(
-                  AppRoutes.uploadGroupFilePath(groupId),
-                ),
+                onPressed: () =>
+                    UploadFileSheet.show(context, initialGroupId: groupId),
               ),
             ],
           ),
@@ -619,9 +619,8 @@ class _GroupFilesTab extends StatelessWidget {
               description:
                   'Unggah dokumen, desain, atau arsip proyek untuk dibagikan ke seluruh anggota.',
               actionLabel: '+ Upload File',
-              onAction: () => context.push(
-                AppRoutes.uploadGroupFilePath(groupId),
-              ),
+              onAction: () =>
+                  UploadFileSheet.show(context, initialGroupId: groupId),
             )
           else
             ...files.map(

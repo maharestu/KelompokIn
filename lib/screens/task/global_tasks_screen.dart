@@ -216,6 +216,7 @@ class _GlobalTasksScreenState extends State<GlobalTasksScreen> {
       ),
       floatingActionButton: groupProvider.groups.isNotEmpty
           ? FloatingActionButton.extended(
+              heroTag: 'fab_global_tasks',
               onPressed: () => context.push(AppRoutes.createTaskGlobal),
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
