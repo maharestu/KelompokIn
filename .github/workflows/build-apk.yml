@@ -5,11 +5,18 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional Laravel API Base URL (contoh: https://api-kamu.onrender.com/api/v1)'
+        required: false
+        default: ''
 
 jobs:
   build-apk:
     name: Build Release APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -37,7 +44,12 @@ jobs:
         run: flutter test
 
       - name: Build Android APK (release)
-        run: flutter build apk --release
+        run: |
+          if [ -n "${{ inputs.api_base_url }}" ]; then
+            flutter build apk --release --dart-define=API_BASE_URL=${{ inputs.api_base_url }}
+          else
+            flutter build apk --release
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -46,3 +58,16 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk KelompokIn-release.apk
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest KelompokIn-release.apk --clobber
+            gh release edit latest --notes "Build otomatis APK Android KelompokIn (run #${{ github.run_number }}, commit ${{ github.sha }})."
+          else
+            gh release create latest KelompokIn-release.apk \
+              --title "KelompokIn Latest APK" \
+              --notes "Build otomatis APK Android KelompokIn (run #${{ github.run_number }}, commit ${{ github.sha }})."
+          fi
