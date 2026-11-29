@@ -71,6 +71,8 @@ class MockFileRepository implements FileRepository {
     required String fileName,
     required String mimeType,
     required int fileSizeBytes,
+    List<int>? fileBytes,
+    String? filePath,
   }) async {
     await Future.delayed(delay);
     final userId = _requireUserId();

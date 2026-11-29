@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../models/file_model.dart';
@@ -632,13 +633,23 @@ class _GroupFilesTab extends StatelessWidget {
                   canDelete: isOwner || file.uploadedBy == currentUserId,
                   onDownload: () async {
                     final url = await fileProvider.downloadFile(file.id);
-                    if (context.mounted && url != null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Mengunduh ${file.fileName}...'),
-                          backgroundColor: AppColors.primary,
-                        ),
-                      );
+                    if (!context.mounted) return;
+                    if (url != null) {
+                      final uri = Uri.tryParse(url);
+                      if (uri != null) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Mengunduh ${file.fileName}...'),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      }
                     }
                   },
                   onDelete: () => onDeleteFile(file),

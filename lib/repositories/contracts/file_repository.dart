@@ -14,10 +14,11 @@ abstract interface class FileRepository {
     required String fileName,
     required String mimeType,
     required int fileSizeBytes,
+    List<int>? fileBytes,
+    String? filePath,
   });
 
   Future<String> downloadFile(String fileId);
 
   Future<void> deleteFile(String fileId);
 }
-

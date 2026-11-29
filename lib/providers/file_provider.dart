@@ -123,6 +123,8 @@ class FileProvider extends ChangeNotifier {
     required String fileName,
     required String mimeType,
     required int fileSizeBytes,
+    List<int>? fileBytes,
+    String? filePath,
   }) async {
     _setSubmitting(true);
     try {
@@ -132,6 +134,8 @@ class FileProvider extends ChangeNotifier {
         fileName: fileName,
         mimeType: mimeType,
         fileSizeBytes: fileSizeBytes,
+        fileBytes: fileBytes,
+        filePath: filePath,
       );
       await Future.wait([
         loadAllFiles(silent: true),

@@ -8,7 +8,7 @@ void main() {
     'End-to-end flow: Splash -> Onboarding -> Login -> Dashboard -> Tabs -> Logout',
     (tester) async {
       await tester.pumpWidget(
-        const KelompokInApp(mockDelay: Duration.zero),
+        const KelompokInApp(useMock: true, mockDelay: Duration.zero),
       );
 
       expect(find.text('KelompokIn'), findsOneWidget);

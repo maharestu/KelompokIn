@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
@@ -13,7 +14,7 @@ import '../../widgets/app_text_field.dart';
 /// Modal BottomSheet untuk Upload File sesuai Use Case:
 /// - Pilih Kelompok Tujuan (`group_id`)
 /// - Opsional kaitkan dengan Tugas (`task_id`)
-/// - Validasi ukuran file maksimal 10 MB (`file_size_bytes`)
+/// - Pilih file nyata dari perangkat (`file_picker`) + validasi batas 10 MB
 class UploadFileSheet extends StatefulWidget {
   final String? initialGroupId;
 
@@ -44,7 +45,10 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
   String? _selectedGroupId;
   String? _selectedTaskId;
   String _selectedMimeType = 'application/pdf';
-  int _selectedSizeBytes = 1850000;
+  int _selectedSizeBytes = 1024;
+  List<int>? _selectedBytes;
+  String? _selectedFilePath;
+  bool _hasPickedRealFile = false;
 
   static const _samplePresets = [
     _SampleFilePreset(
@@ -52,19 +56,6 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
       fileName: 'Dokumen_Proposal_Tim.pdf',
       mimeType: 'application/pdf',
       sizeBytes: 1850000,
-    ),
-    _SampleFilePreset(
-      label: 'DOCX · 850 KB',
-      fileName: 'Laporan_Progress_Mingguan.docx',
-      mimeType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      sizeBytes: 870400,
-    ),
-    _SampleFilePreset(
-      label: 'ZIP · 6.2 MB',
-      fileName: 'Source_Code_Sprint.zip',
-      mimeType: 'application/zip',
-      sizeBytes: 6501171,
     ),
     _SampleFilePreset(
       label: 'MP4 · 14.5 MB (Uji Batas >10MB)',
@@ -78,6 +69,7 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
   void initState() {
     super.initState();
     _fileNameController.text = _samplePresets.first.fileName;
+    _selectedSizeBytes = _samplePresets.first.sizeBytes;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<FileProvider>().clearSubmitErrors();
@@ -99,9 +91,53 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
     super.dispose();
   }
 
+  Future<void> _pickFileFromDevice() async {
+    context.read<FileProvider>().clearSubmitErrors();
+    try {
+      final picked = await FilePicker.pickFile();
+      if (picked == null) return;
+
+      final bytes = await picked.readAsBytes();
+      final length = await picked.length() ?? bytes.length;
+      if (!mounted) return;
+
+      setState(() {
+        _hasPickedRealFile = true;
+        _fileNameController.text = picked.name;
+        _selectedSizeBytes = length;
+        _selectedBytes = bytes;
+        _selectedFilePath = picked.path;
+        _selectedMimeType = _guessMimeType(picked.name);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal membuka pemilih berkas perangkat.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  String _guessMimeType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.zip')) return 'application/zip';
+    if (lower.endsWith('.docx')) {
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+    return 'application/octet-stream';
+  }
+
   void _applyPreset(_SampleFilePreset preset) {
     context.read<FileProvider>().clearSubmitErrors();
     setState(() {
+      _hasPickedRealFile = false;
+      _selectedBytes = null;
+      _selectedFilePath = null;
       _fileNameController.text = preset.fileName;
       _selectedMimeType = preset.mimeType;
       _selectedSizeBytes = preset.sizeBytes;
@@ -129,6 +165,8 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
       fileName: _fileNameController.text,
       mimeType: _selectedMimeType,
       fileSizeBytes: _selectedSizeBytes,
+      fileBytes: _selectedBytes,
+      filePath: _selectedFilePath,
     );
 
     if (!mounted) return;
@@ -139,6 +177,14 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
         SnackBar(
           content: Text('File "${uploaded.fileName}" berhasil diunggah.'),
           backgroundColor: AppColors.success,
+        ),
+      );
+    } else if (fileProvider.submitError != null &&
+        fileProvider.fieldErrors.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(fileProvider.submitError!),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
@@ -155,7 +201,8 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
         : tasks.where((t) => t.groupId == _selectedGroupId).toList();
 
     final isOverLimit = !FileFormatter.isWithinSizeLimit(_selectedSizeBytes);
-    final sizeError = fileProvider.fieldErrors['file_size_bytes'];
+    final sizeError = fileProvider.fieldErrors['file'] ??
+        fileProvider.fieldErrors['file_size_bytes'];
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
@@ -268,20 +315,22 @@ class _UploadFileSheetState extends State<UploadFileSheet> {
                 ),
               ],
               const SizedBox(height: 16),
-              const Text(
-                'Pilih Berkas Simulasi',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+              AppButton(
+                label: _hasPickedRealFile
+                    ? 'Ganti File dari Perangkat'
+                    : 'Pilih File dari Perangkat',
+                variant: AppButtonVariant.outlined,
+                icon: Icons.attach_file_rounded,
+                isCompact: true,
+                onPressed:
+                    fileProvider.isSubmitting ? null : _pickFileFromDevice,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: _samplePresets.map((preset) {
-                  final selected =
+                  final selected = !_hasPickedRealFile &&
                       _selectedSizeBytes == preset.sizeBytes &&
                       _fileNameController.text == preset.fileName;
                   return ChoiceChip(
@@ -370,4 +419,3 @@ class _SampleFilePreset {
     required this.sizeBytes,
   });
 }
-
