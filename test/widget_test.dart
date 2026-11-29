@@ -26,9 +26,14 @@ void main() {
     expect(find.text('Daftar'), findsOneWidget);
 
     // Quick-fill akun demo Budi lalu tekan Masuk
-    await tester.tap(find.text('Budi (Pemilik & Anggota)'));
+    final demoChip = find.text('Budi (Pemilik & Anggota)');
+    await tester.ensureVisible(demoChip);
+    await tester.tap(demoChip);
     await tester.pump();
-    await tester.tap(find.text('Masuk'));
+
+    final loginButton = find.text('Masuk');
+    await tester.ensureVisible(loginButton);
+    await tester.tap(loginButton);
     await tester.pumpAndSettle();
 
     // Berhasil masuk ke MainShell tab Beranda

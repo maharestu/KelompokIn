@@ -7,7 +7,6 @@ import 'package:kelompokin/models/file_model.dart';
 import 'package:kelompokin/models/group_member_model.dart';
 import 'package:kelompokin/models/group_model.dart';
 import 'package:kelompokin/models/task_model.dart';
-import 'package:kelompokin/models/user_model.dart';
 import 'package:kelompokin/repositories/mock/mock_auth_repository.dart';
 import 'package:kelompokin/repositories/mock/mock_file_repository.dart';
 import 'package:kelompokin/repositories/mock/mock_group_repository.dart';

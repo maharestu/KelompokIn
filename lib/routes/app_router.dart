@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import '../core/constants/app_colors.dart';
 import '../core/constants/app_spacing.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/forgot_password_screen.dart';
@@ -14,6 +13,11 @@ import '../screens/group/group_form_screen.dart';
 import '../screens/home/all_groups_screen.dart';
 import '../screens/home/home_dashboard_screen.dart';
 import '../screens/shell/main_shell_screen.dart';
+import '../screens/task/deadline_calendar_screen.dart';
+import '../screens/task/global_tasks_screen.dart';
+import '../screens/task/task_detail_screen.dart';
+import '../screens/task/task_form_screen.dart';
+import '../screens/task/task_progress_screen.dart';
 import '../widgets/app_button.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/state_views.dart';
@@ -32,6 +36,7 @@ abstract final class AppRoutes {
 
   static const String allGroups = '/groups';
   static const String createGroup = '/groups/new';
+  static const String createTaskGlobal = '/tasks/new';
   static const String calendar = '/calendar';
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
@@ -43,6 +48,7 @@ abstract final class AppRoutes {
   static String uploadGroupFilePath(String groupId) =>
       '/groups/$groupId/files/upload';
   static String taskDetailPath(String taskId) => '/tasks/$taskId';
+  static String editTaskPath(String taskId) => '/tasks/$taskId/edit';
 }
 
 /// Konfigurasi GoRouter dengan Auth Guard dan StatefulShellRoute untuk 4 tab utama.
@@ -117,12 +123,7 @@ class AppRouter {
             routes: [
               GoRoute(
                 path: AppRoutes.tasks,
-                builder: (context, state) => const _PendingPhaseScreen(
-                  title: 'Tugas',
-                  description:
-                      'Daftar tugas lintas kelompok, progres, dan kalender deadline akan dibangun pada Fase 4.',
-                  icon: Icons.assignment_rounded,
-                ),
+                builder: (context, state) => const GlobalTasksScreen(),
               ),
             ],
           ),
@@ -171,21 +172,14 @@ class AppRouter {
       ),
       GoRoute(
         path: '/groups/:groupId/progress',
-        builder: (context, state) => const _PendingPhaseScreen(
-          title: 'Progress Tugas',
-          description:
-              'Rincian progres kelompok dan per anggota akan dibangun pada Fase 4.',
-          icon: Icons.bar_chart_rounded,
-          showBack: true,
+        builder: (context, state) => TaskProgressScreen(
+          groupId: state.pathParameters['groupId']!,
         ),
       ),
       GoRoute(
         path: '/groups/:groupId/tasks/new',
-        builder: (context, state) => const _PendingPhaseScreen(
-          title: 'Tambah Tugas',
-          description: 'Form tambah/edit tugas akan dibangun pada Fase 4.',
-          icon: Icons.add_task_rounded,
-          showBack: true,
+        builder: (context, state) => TaskFormScreen(
+          groupId: state.pathParameters['groupId'],
         ),
       ),
       GoRoute(
@@ -199,23 +193,24 @@ class AppRouter {
         ),
       ),
       GoRoute(
+        path: AppRoutes.createTaskGlobal,
+        builder: (context, state) => const TaskFormScreen(),
+      ),
+      GoRoute(
         path: '/tasks/:taskId',
-        builder: (context, state) => const _PendingPhaseScreen(
-          title: 'Detail Tugas',
-          description: 'Detail tugas lengkap akan dibangun pada Fase 4.',
-          icon: Icons.task_alt_rounded,
-          showBack: true,
+        builder: (context, state) => TaskDetailScreen(
+          taskId: state.pathParameters['taskId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/tasks/:taskId/edit',
+        builder: (context, state) => TaskFormScreen(
+          taskId: state.pathParameters['taskId'],
         ),
       ),
       GoRoute(
         path: AppRoutes.calendar,
-        builder: (context, state) => const _PendingPhaseScreen(
-          title: 'Kalender Deadline',
-          description:
-              'Kalender deadline bulanan interaktif akan dibangun pada Fase 4.',
-          icon: Icons.calendar_month_rounded,
-          showBack: true,
-        ),
+        builder: (context, state) => const DeadlineCalendarScreen(),
       ),
     ],
   );
