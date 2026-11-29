@@ -45,11 +45,12 @@ jobs:
 
       - name: Build Android APK (release)
         run: |
-          if [ -n "${{ inputs.api_base_url }}" ]; then
-            flutter build apk --release --dart-define=API_BASE_URL=${{ inputs.api_base_url }}
-          else
-            flutter build apk --release
+          API_URL="${{ inputs.api_base_url }}"
+          if [ -z "$API_URL" ]; then
+            API_URL="https://backendkelompokin-production.up.railway.app/api/v1"
           fi
+          echo "Building APK with API_BASE_URL=$API_URL"
+          flutter build apk --release --dart-define=API_BASE_URL=$API_URL
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
