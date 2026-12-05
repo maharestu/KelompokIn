@@ -10,6 +10,7 @@ import '../../models/group_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/file_provider.dart';
 import '../../providers/group_provider.dart';
+import '../../providers/task_actions.dart';
 import '../../providers/task_provider.dart';
 import '../../routes/app_router.dart';
 import '../../widgets/app_button.dart';
@@ -120,10 +121,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     if (!mounted) return;
 
     if (ok) {
-      await context
-          .read<TaskProvider>()
-          .loadGroupTasksAndProgress(widget.groupId, silent: true);
-      if (!mounted) return;
+      context.read<TaskProvider>().clearAssigneeLocally(
+            groupId: widget.groupId,
+            userId: member.userId,
+          );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('$name telah dikeluarkan dari kelompok.'),
@@ -411,7 +412,6 @@ class _GroupTasksTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final taskProvider = context.watch<TaskProvider>();
-    final groupProvider = context.watch<GroupProvider>();
     final state = taskProvider.groupTasksState;
     final tasks = taskProvider.groupTasks;
 
@@ -465,15 +465,8 @@ class _GroupTasksTab extends StatelessWidget {
                 child: TaskCard(
                   task: task,
                   onTap: () => context.push(AppRoutes.taskDetailPath(task.id)),
-                  onToggleDone: () async {
-                    await taskProvider.toggleTaskDone(task);
-                    if (context.mounted) {
-                      await Future.wait([
-                        groupProvider.loadGroupDetail(groupId, silent: true),
-                        groupProvider.loadGroups(silent: true),
-                      ]);
-                    }
-                  },
+                  onToggleDone: () =>
+                      toggleTaskDoneOptimistically(context, task),
                 ),
               ),
             ),

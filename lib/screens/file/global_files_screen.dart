@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,6 +25,7 @@ class GlobalFilesScreen extends StatefulWidget {
 
 class _GlobalFilesScreenState extends State<GlobalFilesScreen> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -35,16 +37,18 @@ class _GlobalFilesScreenState extends State<GlobalFilesScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadData({bool silent = false}) async {
+  Future<void> _loadData({bool silent = false, bool force = false}) async {
     final fileProvider = context.read<FileProvider>();
     final groupProvider = context.read<GroupProvider>();
     await Future.wait([
-      fileProvider.loadAllFiles(silent: silent),
-      if (groupProvider.groups.isEmpty) groupProvider.loadGroups(silent: true),
+      fileProvider.loadAllFiles(silent: silent, force: force),
+      if (force || groupProvider.groupsState.isInitial)
+        groupProvider.loadGroups(silent: true, force: force),
     ]);
   }
 
@@ -102,7 +106,15 @@ class _GlobalFilesScreenState extends State<GlobalFilesScreen> {
               hintText: 'Cari nama file atau kelompok...',
               onChanged: (value) {
                 fileProvider.setFilters(searchQuery: value);
-                fileProvider.loadAllFiles(silent: true);
+                _searchDebounce?.cancel();
+                _searchDebounce = Timer(
+                  const Duration(milliseconds: 350),
+                  () {
+                    if (mounted) {
+                      fileProvider.loadAllFiles(silent: true, force: true);
+                    }
+                  },
+                );
               },
             ),
           ),
@@ -144,7 +156,7 @@ class _GlobalFilesScreenState extends State<GlobalFilesScreen> {
           const SizedBox(height: 6),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () => _loadData(),
+              onRefresh: () => _loadData(force: true),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.pagePadding,

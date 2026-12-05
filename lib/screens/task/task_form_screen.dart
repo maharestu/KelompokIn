@@ -161,6 +161,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     }
 
     if (widget.isEditMode) {
+      final wasDone = _editingTask?.isDone ?? false;
       final updated = await taskProvider.updateTask(
         taskId: widget.taskId!,
         title: _titleController.text,
@@ -172,12 +173,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       );
       if (!mounted) return;
       if (updated != null) {
-        await Future.wait([
-          groupProvider.loadGroups(silent: true),
-          if (groupProvider.activeGroup?.id == updated.groupId)
-            groupProvider.loadGroupDetail(updated.groupId, silent: true),
-        ]);
-        if (!mounted) return;
+        final completedDelta = (updated.isDone ? 1 : 0) - (wasDone ? 1 : 0);
+        groupProvider.adjustGroupCounts(
+          updated.groupId,
+          completedTasksDelta: completedDelta,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Tugas berhasil diperbarui.'),
@@ -197,12 +197,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       );
       if (!mounted) return;
       if (created != null) {
-        await Future.wait([
-          groupProvider.loadGroups(silent: true),
-          if (groupProvider.activeGroup?.id == created.groupId)
-            groupProvider.loadGroupDetail(created.groupId, silent: true),
-        ]);
-        if (!mounted) return;
+        groupProvider.adjustGroupCounts(
+          created.groupId,
+          tasksDelta: 1,
+          completedTasksDelta: created.isDone ? 1 : 0,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Tugas baru berhasil ditambahkan.'),
@@ -233,12 +232,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     if (!mounted) return;
 
     if (ok) {
-      await Future.wait([
-        groupProvider.loadGroups(silent: true),
-        if (groupProvider.activeGroup?.id == task.groupId)
-          groupProvider.loadGroupDetail(task.groupId, silent: true),
-      ]);
-      if (!mounted) return;
+      groupProvider.adjustGroupCounts(
+        task.groupId,
+        tasksDelta: -1,
+        completedTasksDelta: task.isDone ? -1 : 0,
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Tugas berhasil dihapus.'),

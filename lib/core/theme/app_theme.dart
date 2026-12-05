@@ -5,7 +5,9 @@ import '../constants/app_spacing.dart';
 
 /// Konfigurasi ThemeData Material Design 3 untuk KelompokIn (Light Mode + Plus Jakarta Sans).
 abstract final class AppTheme {
-  static ThemeData get lightTheme {
+  static final ThemeData lightTheme = _buildLightTheme();
+
+  static ThemeData _buildLightTheme() {
     final baseTextTheme = GoogleFonts.plusJakartaSansTextTheme();
 
     final colorScheme = ColorScheme.fromSeed(

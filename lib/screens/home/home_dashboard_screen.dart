@@ -6,6 +6,7 @@ import '../../core/constants/app_spacing.dart';
 import '../../models/task_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/group_provider.dart';
+import '../../providers/task_actions.dart';
 import '../../providers/task_provider.dart';
 import '../../routes/app_router.dart';
 import '../../widgets/app_button.dart';
@@ -42,12 +43,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     super.dispose();
   }
 
-  Future<void> _loadData({bool silent = false}) async {
+  Future<void> _loadData({bool silent = false, bool force = false}) async {
     final groupProvider = context.read<GroupProvider>();
     final taskProvider = context.read<TaskProvider>();
     await Future.wait([
-      groupProvider.loadGroups(silent: silent),
-      taskProvider.loadAllTasks(silent: silent),
+      groupProvider.loadGroups(silent: silent, force: force),
+      taskProvider.loadAllTasks(silent: silent, force: force),
     ]);
   }
 
@@ -89,7 +90,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => _loadData(silent: false),
+          onRefresh: () => _loadData(silent: false, force: true),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pagePadding,
@@ -272,12 +273,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                               onTap: () => context.push(
                                 AppRoutes.taskDetailPath(task.id),
                               ),
-                              onToggleDone: () async {
-                                await taskProvider.toggleTaskDone(task);
-                                if (mounted) {
-                                  await groupProvider.loadGroups(silent: true);
-                                }
-                              },
+                              onToggleDone: () =>
+                                  toggleTaskDoneOptimistically(context, task),
                             ),
                           ),
                         )

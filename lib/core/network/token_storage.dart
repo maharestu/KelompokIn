@@ -26,25 +26,40 @@ class InMemoryTokenStorage implements TokenStorage {
 }
 
 /// Implementasi penyimpanan token persisten menggunakan SharedPreferences
-/// (berjalan di Web, Android, iOS, dan Desktop).
+/// dengan cache memori agar interceptor HTTP tidak membaca ulang disk tiap request.
 class PersistentTokenStorage implements TokenStorage {
   static const String _tokenKey = 'kelompokin_sanctum_token';
 
+  SharedPreferences? _prefs;
+  String? _cachedToken;
+  bool _hasLoaded = false;
+
+  Future<SharedPreferences> _getPrefs() async {
+    return _prefs ??= await SharedPreferences.getInstance();
+  }
+
   @override
   Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_tokenKey);
+    if (_hasLoaded) return _cachedToken;
+    final prefs = await _getPrefs();
+    _cachedToken = prefs.getString(_tokenKey);
+    _hasLoaded = true;
+    return _cachedToken;
   }
 
   @override
   Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
+    _cachedToken = token;
+    _hasLoaded = true;
+    final prefs = await _getPrefs();
     await prefs.setString(_tokenKey, token);
   }
 
   @override
   Future<void> clearToken() async {
-    final prefs = await SharedPreferences.getInstance();
+    _cachedToken = null;
+    _hasLoaded = true;
+    final prefs = await _getPrefs();
     await prefs.remove(_tokenKey);
   }
 }

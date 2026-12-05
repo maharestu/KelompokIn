@@ -6,6 +6,7 @@ import '../../core/constants/app_spacing.dart';
 import '../../models/task_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/group_provider.dart';
+import '../../providers/task_actions.dart';
 import '../../providers/task_provider.dart';
 import '../../routes/app_router.dart';
 import '../../widgets/app_search_bar.dart';
@@ -38,12 +39,13 @@ class _GlobalTasksScreenState extends State<GlobalTasksScreen> {
     super.dispose();
   }
 
-  Future<void> _loadData({bool silent = false}) async {
+  Future<void> _loadData({bool silent = false, bool force = false}) async {
     final taskProvider = context.read<TaskProvider>();
     final groupProvider = context.read<GroupProvider>();
     await Future.wait([
-      taskProvider.loadAllTasks(silent: silent),
-      if (groupProvider.groups.isEmpty) groupProvider.loadGroups(silent: true),
+      taskProvider.loadAllTasks(silent: silent, force: force),
+      if (force || groupProvider.groupsState.isInitial)
+        groupProvider.loadGroups(silent: true, force: force),
     ]);
   }
 
@@ -160,7 +162,7 @@ class _GlobalTasksScreenState extends State<GlobalTasksScreen> {
           const SizedBox(height: 6),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () => _loadData(),
+              onRefresh: () => _loadData(force: true),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.pagePadding,
@@ -199,12 +201,8 @@ class _GlobalTasksScreenState extends State<GlobalTasksScreen> {
                           showGroupName: true,
                           onTap: () =>
                               context.push(AppRoutes.taskDetailPath(task.id)),
-                          onToggleDone: () async {
-                            await taskProvider.toggleTaskDone(task);
-                            if (context.mounted) {
-                              await groupProvider.loadGroups(silent: true);
-                            }
-                          },
+                          onToggleDone: () =>
+                              toggleTaskDoneOptimistically(context, task),
                         ),
                       ),
                     ),

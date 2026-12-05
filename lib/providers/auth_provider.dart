@@ -15,6 +15,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   Map<String, String> _fieldErrors = const {};
+  bool _disposed = false;
 
   UserModel? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
@@ -24,11 +25,23 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   Map<String, String> get fieldErrors => _fieldErrors;
 
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   void clearErrors() {
     if (_errorMessage != null || _fieldErrors.isNotEmpty) {
       _errorMessage = null;
       _fieldErrors = const {};
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -36,25 +49,28 @@ class AuthProvider extends ChangeNotifier {
     if (_fieldErrors.containsKey(field)) {
       final updated = Map<String, String>.from(_fieldErrors)..remove(field);
       _fieldErrors = updated;
-      notifyListeners();
+      _notify();
     }
   }
 
   Future<void> initialize() async {
     if (_isInitialized) return;
     try {
-      await Future.delayed(const Duration(milliseconds: 900));
-      _currentUser = await _authRepository.getCurrentUser();
+      final results = await Future.wait([
+        _authRepository.getCurrentUser(),
+        Future<void>.delayed(const Duration(milliseconds: 300)),
+      ]);
+      _currentUser = results[0] as UserModel?;
     } finally {
       _isInitialized = true;
-      notifyListeners();
+      _notify();
     }
   }
 
   void completeOnboarding() {
     if (!_hasSeenOnboarding) {
       _hasSeenOnboarding = true;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -193,7 +209,7 @@ class AuthProvider extends ChangeNotifier {
       _errorMessage = null;
       _fieldErrors = const {};
     }
-    notifyListeners();
+    _notify();
   }
 }
 

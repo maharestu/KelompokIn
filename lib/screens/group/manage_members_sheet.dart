@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
@@ -34,6 +35,7 @@ class _ManageMembersSheetState extends State<ManageMembersSheet> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   List<UserModel> _suggestions = const [];
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -48,6 +50,7 @@ class _ManageMembersSheetState extends State<ManageMembersSheet> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _emailController.dispose();
     super.dispose();
   }
@@ -155,7 +158,13 @@ class _ManageMembersSheetState extends State<ManageMembersSheet> {
                 serverError: provider.fieldErrors['email'],
                 onChanged: (v) {
                   provider.clearFieldError('email');
-                  _loadSuggestions(v);
+                  _searchDebounce?.cancel();
+                  _searchDebounce = Timer(
+                    const Duration(milliseconds: 350),
+                    () {
+                      if (mounted) _loadSuggestions(v);
+                    },
+                  );
                 },
                 onFieldSubmitted: (_) => _submit(),
               ),

@@ -42,6 +42,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   Future<void> _changeStatus(TaskModel task, TaskStatus newStatus) async {
     final taskProvider = context.read<TaskProvider>();
     final groupProvider = context.read<GroupProvider>();
+    final completedDelta =
+        (newStatus == TaskStatus.done ? 1 : 0) - (task.isDone ? 1 : 0);
+
+    groupProvider.adjustGroupCounts(
+      task.groupId,
+      completedTasksDelta: completedDelta,
+    );
 
     final updated = await taskProvider.updateTaskStatus(
       task: task,
@@ -50,18 +57,25 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (!mounted) return;
 
     if (updated != null) {
-      await Future.wait([
-        groupProvider.loadGroups(silent: true),
-        if (groupProvider.activeGroup?.id == updated.groupId)
-          groupProvider.loadGroupDetail(updated.groupId, silent: true),
-      ]);
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Status diubah menjadi "${newStatus.label}".'),
           backgroundColor: AppColors.success,
         ),
       );
+    } else {
+      groupProvider.adjustGroupCounts(
+        task.groupId,
+        completedTasksDelta: -completedDelta,
+      );
+      if (taskProvider.submitError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(taskProvider.submitError!),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
     }
   }
 
@@ -81,12 +95,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     if (!mounted) return;
 
     if (ok) {
-      await Future.wait([
-        groupProvider.loadGroups(silent: true),
-        if (groupProvider.activeGroup?.id == task.groupId)
-          groupProvider.loadGroupDetail(task.groupId, silent: true),
-      ]);
-      if (!mounted) return;
+      groupProvider.adjustGroupCounts(
+        task.groupId,
+        tasksDelta: -1,
+        completedTasksDelta: task.isDone ? -1 : 0,
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Tugas berhasil dihapus.'),

@@ -13,11 +13,15 @@ class FileProvider extends ChangeNotifier {
   UiState<List<FileModel>> _allFilesState = const UiState.initial();
   UiState<List<FileModel>> _groupFilesState = const UiState.initial();
 
+  String? _activeGroupId;
   String? _selectedGroupFilter;
   String _searchQuery = '';
   bool _isSubmitting = false;
   String? _submitError;
   Map<String, String> _fieldErrors = const {};
+  bool _disposed = false;
+  Future<void>? _inFlightAllFilesLoad;
+  String? _inFlightFilterKey;
 
   UiState<List<FileModel>> get allFilesState => _allFilesState;
   UiState<List<FileModel>> get groupFilesState => _groupFilesState;
@@ -29,22 +33,37 @@ class FileProvider extends ChangeNotifier {
   String? get submitError => _submitError;
   Map<String, String> get fieldErrors => _fieldErrors;
 
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   void reset() {
     _allFilesState = const UiState.initial();
     _groupFilesState = const UiState.initial();
+    _activeGroupId = null;
     _selectedGroupFilter = null;
     _searchQuery = '';
     _isSubmitting = false;
     _submitError = null;
     _fieldErrors = const {};
-    notifyListeners();
+    _inFlightAllFilesLoad = null;
+    _inFlightFilterKey = null;
+    _notify();
   }
 
   void clearSubmitErrors() {
     if (_submitError != null || _fieldErrors.isNotEmpty) {
       _submitError = null;
       _fieldErrors = const {};
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -52,7 +71,7 @@ class FileProvider extends ChangeNotifier {
     if (_fieldErrors.containsKey(field)) {
       final updated = Map<String, String>.from(_fieldErrors)..remove(field);
       _fieldErrors = updated;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -69,22 +88,51 @@ class FileProvider extends ChangeNotifier {
     if (searchQuery != null) {
       _searchQuery = searchQuery;
     }
-    notifyListeners();
+    _notify();
   }
 
-  Future<void> loadAllFiles({bool silent = false}) async {
+  Future<void> loadAllFiles({bool silent = false, bool force = false}) {
+    final filterKey = '${_selectedGroupFilter ?? ''}|$_searchQuery';
+    if (!force &&
+        _inFlightAllFilesLoad != null &&
+        _inFlightFilterKey == filterKey) {
+      return _inFlightAllFilesLoad!;
+    }
+
+    final future = _performLoadAllFiles(
+      groupId: _selectedGroupFilter,
+      searchQuery: _searchQuery,
+      silent: silent,
+    );
+    _inFlightAllFilesLoad = future;
+    _inFlightFilterKey = filterKey;
+    future.whenComplete(() {
+      if (_inFlightAllFilesLoad == future) {
+        _inFlightAllFilesLoad = null;
+        _inFlightFilterKey = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _performLoadAllFiles({
+    required String? groupId,
+    required String searchQuery,
+    required bool silent,
+  }) async {
     if (!silent) {
       _allFilesState = UiState.loading(previousData: _allFilesState.data);
-      notifyListeners();
+      _notify();
     }
 
     try {
       final files = await _fileRepository.getFiles(
-        groupId: _selectedGroupFilter,
-        searchQuery: _searchQuery,
+        groupId: groupId,
+        searchQuery: searchQuery,
       );
-      _allFilesState =
-          files.isEmpty ? UiState.empty(data: files) : UiState.success(files);
+      if (groupId == _selectedGroupFilter && searchQuery == _searchQuery) {
+        _allFilesState = _toListState(files);
+      }
     } on AppException catch (e) {
       _allFilesState = UiState.error(
         e.message,
@@ -96,25 +144,31 @@ class FileProvider extends ChangeNotifier {
         previousData: _allFilesState.data,
       );
     }
-    notifyListeners();
+    _notify();
   }
 
   Future<void> loadGroupFiles(String groupId, {bool silent = false}) async {
+    _activeGroupId = groupId;
     if (!silent) {
       _groupFilesState = const UiState.loading();
-      notifyListeners();
+      _notify();
     }
 
     try {
       final files = await _fileRepository.getFiles(groupId: groupId);
-      _groupFilesState =
-          files.isEmpty ? UiState.empty(data: files) : UiState.success(files);
+      if (_activeGroupId == groupId) {
+        _groupFilesState = _toListState(files);
+      }
     } on AppException catch (e) {
-      _groupFilesState = UiState.error(e.message);
+      if (_activeGroupId == groupId) {
+        _groupFilesState = UiState.error(e.message);
+      }
     } catch (_) {
-      _groupFilesState = const UiState.error('Gagal memuat file kelompok.');
+      if (_activeGroupId == groupId) {
+        _groupFilesState = const UiState.error('Gagal memuat file kelompok.');
+      }
     }
-    notifyListeners();
+    _notify();
   }
 
   Future<FileModel?> uploadFile({
@@ -137,10 +191,17 @@ class FileProvider extends ChangeNotifier {
         fileBytes: fileBytes,
         filePath: filePath,
       );
-      await Future.wait([
-        loadAllFiles(silent: true),
-        loadGroupFiles(groupId, silent: true),
-      ]);
+      if (_matchesActiveAllFilter(uploaded)) {
+        final existingAll = _allFilesState.data;
+        if (existingAll != null) {
+          _allFilesState = _toListState([uploaded, ...existingAll]);
+        } else if (_allFilesState.isEmpty) {
+          _allFilesState = UiState.success([uploaded]);
+        }
+      }
+      if (_activeGroupId == groupId && _groupFilesState.data != null) {
+        _groupFilesState = _toListState([uploaded, ..._groupFilesState.data!]);
+      }
       return uploaded;
     } on ValidationException catch (e) {
       _submitError = e.message;
@@ -159,7 +220,7 @@ class FileProvider extends ChangeNotifier {
       return await _fileRepository.downloadFile(fileId);
     } on AppException catch (e) {
       _submitError = e.message;
-      notifyListeners();
+      _notify();
       return null;
     }
   }
@@ -168,10 +229,16 @@ class FileProvider extends ChangeNotifier {
     _setSubmitting(true);
     try {
       await _fileRepository.deleteFile(file.id);
-      await Future.wait([
-        loadAllFiles(silent: true),
-        loadGroupFiles(file.groupId, silent: true),
-      ]);
+      if (_allFilesState.hasData) {
+        _allFilesState = _toListState(
+          _allFilesState.data!.where((f) => f.id != file.id).toList(),
+        );
+      }
+      if (_activeGroupId == file.groupId && _groupFilesState.hasData) {
+        _groupFilesState = _toListState(
+          _groupFilesState.data!.where((f) => f.id != file.id).toList(),
+        );
+      }
       return true;
     } on AppException catch (e) {
       _submitError = e.message;
@@ -181,13 +248,27 @@ class FileProvider extends ChangeNotifier {
     }
   }
 
+  bool _matchesActiveAllFilter(FileModel file) {
+    if (_selectedGroupFilter != null && file.groupId != _selectedGroupFilter) {
+      return false;
+    }
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return file.fileName.toLowerCase().contains(q) ||
+        (file.groupName?.toLowerCase().contains(q) ?? false);
+  }
+
+  UiState<List<FileModel>> _toListState(List<FileModel> files) {
+    return files.isEmpty ? UiState.empty(data: files) : UiState.success(files);
+  }
+
   void _setSubmitting(bool loading) {
     _isSubmitting = loading;
     if (loading) {
       _submitError = null;
       _fieldErrors = const {};
     }
-    notifyListeners();
+    _notify();
   }
 }
 
